@@ -35,6 +35,6 @@ public class Program
         Console.WriteLine($"Всего строк: {totalLines}");
         Console.WriteLine($"Разобрано: {parsedLines}");
         Console.WriteLine($"Не разобрано: {unparsedLines}");
-        return 1;
+        return 0;
     }
 }
