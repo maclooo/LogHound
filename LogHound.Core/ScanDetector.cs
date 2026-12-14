@@ -24,14 +24,14 @@ public class ScanDetector
 
         foreach (IGrouping<string, LogEntry> group in entriesByIp)
         {
-            List<LogEntry> orderedEntries = group.OrderBy(e => e.Timestamp).ToList();
+            List<LogEntry> orderedEntries = group.OrderBy(e => e.Time).ToList();
 
             Queue<LogEntry> windowQueue = new Queue<LogEntry>();
             Dictionary<string, int> uniquePathsCount = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
             foreach (LogEntry current in orderedEntries)
             {
-                while (windowQueue.Count > 0 && (current.Timestamp - windowQueue.Peek().Timestamp) > window)
+                while (windowQueue.Count > 0 && (current.Time - windowQueue.Peek().Time) > window)
                 {
                     LogEntry oldest = windowQueue.Dequeue();
                     string oldPath = oldest.Path ?? string.Empty;
@@ -53,13 +53,12 @@ public class ScanDetector
                 {
                     LogEntry firstInWindow = windowQueue.Peek();
 
-                    findings.Add(new Finding
-                    {
-                        Ip = group.Key,
-                        Count = uniquePathsCount.Count,
-                        First = firstInWindow.Timestamp,
-                        Last = current.Timestamp
-                    });
+                    findings.Add(new Finding(
+                        group.Key,
+                        uniquePathsCount.Count,
+                        firstInWindow.Time,
+                        current.Time
+                    ));
 
                     break;
                 }
