@@ -188,6 +188,7 @@ public class Program
             }
         }
 
+
         if (reportPath != null)
         {
             try
