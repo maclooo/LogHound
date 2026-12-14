@@ -1,3 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using LogHound.Core;
+
 namespace LogHound.Cli;
 
 public class Program
@@ -5,14 +10,30 @@ public class Program
     public static int Main(string[] args)
     {
         string? filePath = null;
-        var codes = new HashSet<int> { 401 };
+        HashSet<int> codes = new HashSet<int> { 401 };
         int threshold = 5;
         int windowSeconds = 60;
         string? reportPath = null;
-        
+        string mode = "failed";
+
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--codes")
+            if (args[i] == "--mode")
+            {
+                if (i + 1 >= args.Length)
+                {
+                    Console.Error.WriteLine("Ошибка: не указан режим после --mode.");
+                    return 1;
+                }
+
+                mode = args[++i].ToLowerInvariant();
+                if (mode != "failed" && mode != "scan")
+                {
+                    Console.Error.WriteLine("Ошибка: значение --mode должно быть 'failed' или 'scan'.");
+                    return 1;
+                }
+            }
+            else if (args[i] == "--codes")
             {
                 if (i + 1 >= args.Length)
                 {
@@ -21,7 +42,7 @@ public class Program
                 }
 
                 codes.Clear();
-                foreach (var part in args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries))
+                foreach (string part in args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries))
                 {
                     if (!int.TryParse(part.Trim(), out int code))
                     {
@@ -77,7 +98,7 @@ public class Program
         int totalLines = 0;
         int parsedLines = 0;
         int unparsedLines = 0;
-        var entries = new List<LogEntry>();
+        List<LogEntry> entries = new List<LogEntry>();
 
         try
         {
@@ -105,21 +126,30 @@ public class Program
         Console.WriteLine($"Разобрано: {parsedLines}");
         Console.WriteLine($"Не разобрано: {unparsedLines}");
 
-        var detector = new FailedRequestDetector();
-        var findings = detector.Detect(entries, codes, threshold, TimeSpan.FromSeconds(windowSeconds));
+        TimeSpan window = TimeSpan.FromSeconds(windowSeconds);
+        IReadOnlyList<Finding> findings = mode == "scan"
+            ? new ScanDetector().Detect(entries, threshold, window)
+            : new FailedRequestDetector().Detect(entries, codes, threshold, window);
 
-        Console.WriteLine($"Подозрительных IP: {findings.Count}");
-        foreach (var found in findings)
+        if (findings.Count == 0)
         {
-            Console.WriteLine($"{found.Ip} — {found.Count} запросов (с {found.First:o} по {found.Last:o})");
+            Console.WriteLine("Подозрительной активности не найдено");
+        }
+        else
+        {
+            Console.WriteLine($"Подозрительных IP: {findings.Count}");
+            foreach (Finding found in findings)
+            {
+                Console.WriteLine($"{found.Ip} — {found.Count} запросов (с {found.First:o} по {found.Last:o})");
+            }
         }
 
         if (reportPath != null)
         {
             try
             {
-                var lines = new List<string> { "ip,count,first,last" };
-                foreach (var found in findings)
+                List<string> lines = new List<string> { "ip,count,first,last" };
+                foreach (Finding found in findings)
                 {
                     lines.Add($"{found.Ip},{found.Count},{found.First:o},{found.Last:o}");
                 }
@@ -131,7 +161,7 @@ public class Program
                 return 1;
             }
         }
-        
+
         return 0;
     }
 }
