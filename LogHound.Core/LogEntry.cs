@@ -10,7 +10,7 @@ public class LogEntry
     public string Path { get; set; } = string.Empty;
     public int Status { get; set; }
 
-    internal LogEntry(string ip, DateTimeOffset time, string method, string path, int status)
+    public LogEntry(string ip, DateTimeOffset time, string method, string path, int status)
     {
         Ip = ip;
         Time = time;
@@ -19,5 +19,5 @@ public class LogEntry
         Status = status;
     }
 
-    internal LogEntry() { }
+    public LogEntry() { }
 }
