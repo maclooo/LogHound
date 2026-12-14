@@ -1,12 +1,32 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text.Json;
 using LogHound.Core;
 
 namespace LogHound.Cli;
 
 public class Program
 {
+    private static void WriteJsonOutput(IReadOnlyList<Finding> findings)
+    {
+        var payload = findings.Select(f => new
+        {
+            ip = f.Ip,
+            count = f.Count,
+            first = f.First.ToString("yyyy-MM-ddTHH:mm:sszzz"),
+            last = f.Last.ToString("yyyy-MM-ddTHH:mm:sszzz")
+        }).ToList();
+
+        var options = new JsonSerializerOptions
+        {
+            WriteIndented = false
+        };
+
+        Console.WriteLine(JsonSerializer.Serialize(payload, options));
+    }
+
     public static int Main(string[] args)
     {
         string? filePath = null;
@@ -15,6 +35,7 @@ public class Program
         int windowSeconds = 60;
         string? reportPath = null;
         string mode = "failed";
+        string format = "text";
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -67,6 +88,22 @@ public class Program
                     Console.Error.WriteLine("Ошибка: значение --window должно быть корректным числом не меньше 1.");
                     return 1;
                 }
+            }
+            else if (args[i] == "--format")
+            {
+                if (i + 1 >= args.Length)
+                {
+                    Console.Error.WriteLine("Ошибка: не указано значение после --format.");
+                    return 1;
+                }
+
+                string value = args[++i].ToLowerInvariant();
+                if (value != "text" && value != "json")
+                {
+                    Console.Error.WriteLine($"Ошибка: неизвестный формат '{value}', допустимые значения: text, json");
+                    return 1;
+                }
+                format = value;
             }
             else if (args[i] == "--report")
             {
@@ -122,27 +159,35 @@ public class Program
             return 1;
         }
 
-        Console.WriteLine($"Всего строк: {totalLines}");
-        Console.WriteLine($"Разобрано: {parsedLines}");
-        Console.WriteLine($"Не разобрано: {unparsedLines}");
-
         TimeSpan window = TimeSpan.FromSeconds(windowSeconds);
         IReadOnlyList<Finding> findings = mode == "scan"
             ? new ScanDetector().Detect(entries, threshold, window)
             : new FailedRequestDetector().Detect(entries, codes, threshold, window);
 
-        if (findings.Count == 0)
+        if (format == "json")
         {
-            Console.WriteLine("Подозрительной активности не найдено");
+            WriteJsonOutput(findings);
         }
         else
         {
-            Console.WriteLine($"Подозрительных IP: {findings.Count}");
-            foreach (Finding found in findings)
+            Console.WriteLine($"Всего строк: {totalLines}");
+            Console.WriteLine($"Разобрано: {parsedLines}");
+            Console.WriteLine($"Не разобрано: {unparsedLines}");
+
+            if (findings.Count == 0)
             {
-                Console.WriteLine($"{found.Ip} — {found.Count} запросов (с {found.First:o} по {found.Last:o})");
+                Console.WriteLine("Подозрительной активности не найдено");
+            }
+            else
+            {
+                Console.WriteLine($"Подозрительных IP: {findings.Count}");
+                foreach (Finding found in findings)
+                {
+                    Console.WriteLine($"{found.Ip} — {found.Count} запросов (с {found.First:o} по {found.Last:o})");
+                }
             }
         }
+
 
         if (reportPath != null)
         {
