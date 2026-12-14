@@ -1,6 +1,5 @@
 ﻿namespace LogHound.Tests;
-using Xunit;
-using LogHound.Core;    
+using Xunit;   
 public class TestLogParser
 {
     [Fact]
